@@ -592,7 +592,6 @@ function CostChartCard({ projected, T, isMobile }: { projected: number; T: any; 
             tickFormatter={(v: number) => v === 0 ? "₹0" : `₹${v}`} />
           <Tooltip
             contentStyle={{ background: T.overlay, border: `1px solid ${T.borderLight}`, borderRadius: 10, color: T.text, fontSize: 11 }}
-            formatter={(v: number) => [v === 0 ? "₹0 (Free slab)" : fmtINRFull(v), ""]}
           />
           <Bar dataKey="actual" name="Actual ₹"   fill="url(#barA)" radius={[4,4,0,0]} maxBarSize={14} />
           <Bar dataKey="proj"   name="Forecast ₹" fill="url(#barP)" radius={[4,4,0,0]} maxBarSize={14} />
