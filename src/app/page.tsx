@@ -56,12 +56,49 @@ const LIGHT = {
 };
 
 /* ════════════════════════════════════════════════════════════
-   MOCK DATA
+   DELHI ELECTRICITY PRICING (INR)
+   - First 200 units (kWh) FREE per month
+   - After 200 units: ₹8 per unit
+════════════════════════════════════════════════════════════ */
+const DELHI_FREE_UNITS = 200;   // kWh free per month
+const DELHI_RATE_INR   = 8;     // ₹ per kWh after free units
+const HOURS_PER_MONTH  = 730;   // avg hours in a month
+
+/** Convert watts → monthly INR bill under Delhi slab */
+function wattsToMonthlyINR(watts: number): number {
+  const kwh  = (watts / 1000) * HOURS_PER_MONTH;
+  const bill = Math.max(0, kwh - DELHI_FREE_UNITS) * DELHI_RATE_INR;
+  return Math.round(bill);
+}
+
+/** Convert kWh directly → INR under Delhi slab */
+function kwhToINR(kwh: number): number {
+  return Math.round(Math.max(0, kwh - DELHI_FREE_UNITS) * DELHI_RATE_INR);
+}
+
+/** Format INR with ₹ symbol, k-shortening for large values */
+function fmtINR(amount: number): string {
+  if (amount === 0) return "₹0";
+  if (amount >= 1000) return `₹${(amount / 1000).toFixed(1)}k`;
+  return `₹${amount}`;
+}
+
+/** Format INR with Indian comma style (e.g. ₹1,240) */
+function fmtINRFull(amount: number): string {
+  if (amount === 0) return "₹0";
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+/* ════════════════════════════════════════════════════════════
+   MOCK DATA  — costs now in INR
 ════════════════════════════════════════════════════════════ */
 const MOCK = {
   voltage: 231.4, current: 8.2, power: 1897, energy_used: 14.3,
   frequency: 49.97, power_factor: 0.96, total_usage: 312.7,
-  estimated_cost: 47.8, monthly_projection: 89.4,
+  // Daily cost: 14.3 kWh today, first 200 free monthly so within free slab → ₹0 today
+  // Monthly projection: 312.7 kWh → 312.7−200 = 112.7 kWh × ₹8 = ₹901.6
+  estimated_cost:      kwhToINR(14.3),          // today's cost
+  monthly_projection:  kwhToINR(312.7),         // projected monthly bill
 };
 
 function genHistory(base: number, noise: number, n = 24) {
@@ -74,19 +111,29 @@ function genHistory(base: number, noise: number, n = 24) {
 const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const ZONES = [
-  { name: "Living Room", icon: "sofa", color: "#FF7A00", devices: 4, usage: 420 },
-  { name: "Kitchen",     icon: "chef", color: "#F59E0B", devices: 6, usage: 680 },
-  { name: "Garage",      icon: "car",  color: "#8b5cf6", devices: 2, usage: 1200 },
-  { name: "Office",      icon: "laptop",color: "#3b82f6", devices: 5, usage: 340 },
-  { name: "Bedroom",     icon: "moon", color: "#f43f5e", devices: 3, usage: 210 },
-  { name: "Garden",      icon: "leaf", color: "#10b981", devices: 2, usage: 160 },
+  { name: "Living Room", icon: "sofa",   color: "#FF7A00", devices: 4, usage: 420  },
+  { name: "Kitchen",     icon: "chef",   color: "#F59E0B", devices: 6, usage: 680  },
+  { name: "Garage",      icon: "car",    color: "#8b5cf6", devices: 2, usage: 1200 },
+  { name: "Office",      icon: "laptop", color: "#3b82f6", devices: 5, usage: 340  },
+  { name: "Bedroom",     icon: "moon",   color: "#f43f5e", devices: 3, usage: 210  },
+  { name: "Garden",      icon: "leaf",   color: "#10b981", devices: 2, usage: 160  },
 ];
 
+// Monthly kWh estimates per zone for INR cost display
+const ZONE_KWH: Record<string, number> = {
+  "Living Room": 306,
+  "Kitchen":     496,
+  "Garage":      876,
+  "Office":      248,
+  "Bedroom":     153,
+  "Garden":      117,
+};
+
 const TIPS = [
-  { icon: "moon",     title: "Night Shift Scheduling", desc: "Run dishwasher 02:00–04:00 — off-peak tariff saves significantly", saving: "€4.2/mo", color: "#FF7A00" },
-  { icon: "zap",      title: "Grid Discharge Window",  desc: "Sell stored battery power at peak hours 17:00–20:00",            saving: "€7.8/mo", color: "#8b5cf6" },
-  { icon: "activity", title: "HVAC Optimization",      desc: "Reduce setpoint by 1°C — minimal comfort impact",               saving: "€3.1/mo", color: "#F59E0B" },
-  { icon: "sun",      title: "Solar Priority Charging",desc: "Shift EV charging to solar peak window at 13:00",               saving: "€5.5/mo", color: "#10b981" },
+  { icon: "moon",     title: "Night Shift Scheduling", desc: "Run dishwasher 02:00–04:00 — off-peak tariff saves significantly", saving: fmtINR(336),  color: "#FF7A00" },
+  { icon: "zap",      title: "Grid Discharge Window",  desc: "Sell stored battery power at peak hours 17:00–20:00",            saving: fmtINR(624),  color: "#8b5cf6" },
+  { icon: "activity", title: "HVAC Optimization",      desc: "Reduce setpoint by 1°C — minimal comfort impact",               saving: fmtINR(248),  color: "#F59E0B" },
+  { icon: "sun",      title: "Solar Priority Charging",desc: "Shift EV charging to solar peak window at 13:00",               saving: fmtINR(440),  color: "#10b981" },
 ];
 
 /* ════════════════════════════════════════════════════════════
@@ -115,6 +162,7 @@ function Icon({ name, size = 16, color = "currentColor" }: { name: string; size?
     coin:     <svg {...s} viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke={color} strokeWidth="1.5"/><path d="M12 7v10M9.5 9.5C9.5 8.4 10.6 8 12 8s2.5.4 2.5 1.5c0 2.5-5 2-5 4.5 0 1.1 1.1 2 2.5 2s2.5-.4 2.5-2" stroke={color} strokeWidth="1.5" strokeLinecap="round"/></svg>,
     trend:    <svg {...s} viewBox="0 0 24 24" fill="none"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><polyline points="17 6 23 6 23 12" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>,
     circle:   <svg {...s} viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill={color}/></svg>,
+    rupee:    <svg {...s} viewBox="0 0 24 24" fill="none"><path d="M6 3h12M6 8h12M9.5 21l-3.5-13" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M6 8c0 3.3 2.7 6 6 6" stroke={color} strokeWidth="1.8" strokeLinecap="round"/></svg>,
   };
   return icons[name] ?? icons.circle;
 }
@@ -133,13 +181,22 @@ function useMetrics() {
 
   useEffect(() => {
     const id = setInterval(() => {
-      setMetrics(p => ({
-        ...p,
-        voltage:      parseFloat((p.voltage + (Math.random() - 0.5) * 0.5).toFixed(2)),
-        current:      parseFloat((p.current + (Math.random() - 0.5) * 0.3).toFixed(2)),
-        power:        parseFloat((p.power   + (Math.random() - 0.5) * 50).toFixed(1)),
-        power_factor: parseFloat((Math.min(1, Math.max(0.85, p.power_factor + (Math.random() - 0.5) * 0.008))).toFixed(3)),
-      }));
+      setMetrics(p => {
+        const newPower      = parseFloat((p.power + (Math.random() - 0.5) * 50).toFixed(1));
+        const newEnergyUsed = parseFloat((p.energy_used + 0.001).toFixed(3));
+        const newTotalUsage = parseFloat((p.total_usage + 0.002).toFixed(3));
+        return {
+          ...p,
+          voltage:           parseFloat((p.voltage + (Math.random() - 0.5) * 0.5).toFixed(2)),
+          current:           parseFloat((p.current + (Math.random() - 0.5) * 0.3).toFixed(2)),
+          power:             newPower,
+          power_factor:      parseFloat((Math.min(1, Math.max(0.85, p.power_factor + (Math.random() - 0.5) * 0.008))).toFixed(3)),
+          energy_used:       newEnergyUsed,
+          total_usage:       newTotalUsage,
+          estimated_cost:    kwhToINR(newEnergyUsed),
+          monthly_projection: kwhToINR(newTotalUsage),
+        };
+      });
       setHistory(p => {
         const push = (arr: any[], val: number) => [...arr.slice(1), {
           t: new Date().toLocaleTimeString("en", { hour12: false, hour: "2-digit", minute: "2-digit" }),
@@ -208,20 +265,14 @@ function ChartTip({ active, payload, unit = "", T: colors }: any) {
 /* ════════════════════════════════════════════════════════════
    SHARED PRIMITIVES — matching energy-page exactly
 ════════════════════════════════════════════════════════════ */
-
-/** Base card — borderRadius 16, T.card bg, T.border border */
 function Card({ children, style = {}, T }: { children: React.ReactNode; style?: React.CSSProperties; T: any }) {
   return (
-    <div style={{
-      background: T.card, borderRadius: 16, border: `1px solid ${T.border}`,
-      ...style,
-    }}>
+    <div style={{ background: T.card, borderRadius: 16, border: `1px solid ${T.border}`, ...style }}>
       {children}
     </div>
   );
 }
 
-/** Section label — same as energy-page SectionLabel */
 function SectionLabel({ title, sub, T }: { title: string; sub?: string; T: any }) {
   return (
     <div style={{ marginBottom: 10 }}>
@@ -231,7 +282,6 @@ function SectionLabel({ title, sub, T }: { title: string; sub?: string; T: any }
   );
 }
 
-/** Stat pill — same as energy-page StatPill */
 function StatPill({ label, value, unit, sub, color, delta, sparkData, T }: any) {
   return (
     <div style={{
@@ -342,10 +392,14 @@ function FreqGauge({ value, T }: { value: number; T: any }) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   ZONE CARD — matches energy-page consumer row style
+   ZONE CARD
 ════════════════════════════════════════════════════════════ */
 function ZoneCard({ zone, index, T }: { zone: any; index: number; T: any }) {
   const pct = Math.min(100, zone.usage / 15);
+  const zoneKwh = ZONE_KWH[zone.name] ?? 0;
+  const zoneCost = kwhToINR(zoneKwh);
+  const isFree = zoneCost === 0;
+
   return (
     <div style={{
       display: "flex", alignItems: "center", gap: 12,
@@ -375,6 +429,15 @@ function ZoneCard({ zone, index, T }: { zone: any; index: number; T: any }) {
         </div>
       </div>
 
+      {/* Monthly INR cost for this zone */}
+      <div style={{
+        fontSize: 11, fontWeight: 800, fontFamily: "'DM Mono', monospace",
+        color: isFree ? T.green : zone.color,
+        flexShrink: 0, minWidth: 44, textAlign: "right",
+      }}>
+        {isFree ? "Free" : fmtINR(zoneCost)}
+      </div>
+
       {/* live pulse */}
       <div style={{ position: "relative", width: 8, height: 8, flexShrink: 0 }}>
         <div style={{
@@ -389,7 +452,7 @@ function ZoneCard({ zone, index, T }: { zone: any; index: number; T: any }) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   SMART TIPS — matches energy-page consumer card style
+   SMART TIPS
 ════════════════════════════════════════════════════════════ */
 function SmartTips({ T }: { T: any }) {
   return (
@@ -425,7 +488,7 @@ function SmartTips({ T }: { T: any }) {
             <div style={{ fontSize: 11, color: T.text2, lineHeight: 1.45 }}>{tip.desc}</div>
           </div>
           <div style={{ fontWeight: 800, fontFamily: "'DM Mono', monospace", fontSize: 12, color: T.green, flexShrink: 0 }}>
-            {tip.saving}
+            {tip.saving}/mo
           </div>
         </div>
       ))}
@@ -434,31 +497,49 @@ function SmartTips({ T }: { T: any }) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   COST CHART CARD
+   COST CHART CARD — now in INR with Delhi slab logic
 ════════════════════════════════════════════════════════════ */
 function CostChartCard({ projected, T, isMobile }: { projected: number; T: any; isMobile: boolean }) {
   const now = new Date().getMonth();
+
+  // Historical monthly usage: some months within 200-unit free slab, some above
+  const HIST_KWH = [188, 210, 195, 225, 240, 260, 280, 175, 220, 195, 210, 312.7];
   const data = MONTHS_SHORT.map((label, i) => ({
     label,
-    actual: i < now ? parseFloat((58 + Math.random() * 35).toFixed(1)) : i === now ? projected : null,
-    proj:   i >= now ? parseFloat((projected * (0.85 + Math.random() * 0.3)).toFixed(1)) : null,
+    actual: i < now
+      ? kwhToINR(HIST_KWH[i] ?? 200 + Math.random() * 80)
+      : i === now
+      ? projected
+      : null,
+    proj: i >= now
+      ? kwhToINR((HIST_KWH[i] ?? 220) * (0.85 + Math.random() * 0.3))
+      : null,
   }));
+
+  // Derived summary stats in INR
+  const ytdMonths = HIST_KWH.slice(0, now);
+  const ytdTotal  = ytdMonths.reduce((s, k) => s + kwhToINR(k), 0);
+  const avgPerMonth = ytdMonths.length > 0 ? Math.round(ytdTotal / ytdMonths.length) : 0;
 
   return (
     <Card T={T} style={{ padding: isMobile ? 14 : 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
-        <SectionLabel title="Cost Analytics" sub="Actual spend + AI forecast" T={T} />
+        <SectionLabel title="Cost Analytics" sub={`Delhi slab · First ${DELHI_FREE_UNITS} units free · ₹${DELHI_RATE_INR}/unit after`} T={T} />
         <div style={{
           padding: "4px 12px", borderRadius: 20, background: T.brandDim,
-          border: `1px solid ${T.brand}30`, color: T.accent, fontSize: 13, fontWeight: 800, fontFamily: "'DM Mono', monospace",
-        }}>€{projected}</div>
+          border: `1px solid ${T.brand}30`,
+          color: projected === 0 ? T.green : T.accent,
+          fontSize: 13, fontWeight: 800, fontFamily: "'DM Mono', monospace",
+        }}>
+          {projected === 0 ? "₹0 Free" : fmtINRFull(projected)}
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 20, marginBottom: 16, flexWrap: "wrap" }}>
         {[
-          { label: "This Month", value: `€${projected}`, color: T.accent },
-          { label: "Avg/Month",  value: "€74.2",         color: T.blue },
-          { label: "YTD Total",  value: "€418",          color: T.text },
+          { label: "This Month",   value: projected === 0 ? "₹0 Free" : fmtINRFull(projected), color: projected === 0 ? T.green : T.accent },
+          { label: "Avg/Month",    value: fmtINR(avgPerMonth),                                  color: T.blue  },
+          { label: "YTD Total",    value: fmtINR(ytdTotal),                                     color: T.text  },
         ].map(item => (
           <div key={item.label}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
@@ -467,6 +548,31 @@ function CostChartCard({ projected, T, isMobile }: { projected: number; T: any; 
             <div style={{ fontSize: 11, color: T.text2 }}>{item.label}</div>
           </div>
         ))}
+      </div>
+
+      {/* Free slab progress */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+          <span style={{ fontSize: 11, color: T.text2 }}>Free slab used this month</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: T.green, fontFamily: "monospace" }}>
+            {Math.min(MOCK.total_usage, DELHI_FREE_UNITS).toFixed(1)} / {DELHI_FREE_UNITS} kWh
+          </span>
+        </div>
+        <div style={{ height: 6, borderRadius: 3, background: T.border }}>
+          <div style={{
+            width: `${Math.min(100, (MOCK.total_usage / DELHI_FREE_UNITS) * 100).toFixed(1)}%`,
+            height: "100%", borderRadius: 3,
+            background: MOCK.total_usage >= DELHI_FREE_UNITS
+              ? `linear-gradient(90deg,${T.green},${T.accent})`
+              : T.green,
+            transition: "width 0.6s",
+          }} />
+        </div>
+        {MOCK.total_usage > DELHI_FREE_UNITS && (
+          <div style={{ fontSize: 10, color: T.accent, marginTop: 3 }}>
+            {(MOCK.total_usage - DELHI_FREE_UNITS).toFixed(1)} kWh beyond free slab · billed @ ₹{DELHI_RATE_INR}/unit
+          </div>
+        )}
       </div>
 
       <SafeChart h={isMobile ? 130 : 160}>
@@ -483,10 +589,14 @@ function CostChartCard({ projected, T, isMobile }: { projected: number; T: any; 
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
           <XAxis dataKey="label" tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={{ background: T.overlay, border: `1px solid ${T.borderLight}`, borderRadius: 10, color: T.text, fontSize: 11 }} />
-          <Bar dataKey="actual" name="Actual €" fill="url(#barA)" radius={[4,4,0,0]} maxBarSize={14} />
-          <Bar dataKey="proj"   name="Forecast €" fill="url(#barP)" radius={[4,4,0,0]} maxBarSize={14} />
+          <YAxis tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false}
+            tickFormatter={(v: number) => v === 0 ? "₹0" : `₹${v}`} />
+          <Tooltip
+            contentStyle={{ background: T.overlay, border: `1px solid ${T.borderLight}`, borderRadius: 10, color: T.text, fontSize: 11 }}
+            formatter={(v: number) => [v === 0 ? "₹0 (Free slab)" : fmtINRFull(v), ""]}
+          />
+          <Bar dataKey="actual" name="Actual ₹"   fill="url(#barA)" radius={[4,4,0,0]} maxBarSize={14} />
+          <Bar dataKey="proj"   name="Forecast ₹" fill="url(#barP)" radius={[4,4,0,0]} maxBarSize={14} />
           <Legend wrapperStyle={{ color: T.text2, fontSize: 10, paddingTop: 8 }} />
         </BarChart>
       </SafeChart>
@@ -519,9 +629,9 @@ function PowerChartCard({ history, current, T, isMobile }: { history: any[]; cur
 
       <div style={{ display: "flex", gap: 20, marginBottom: 16, flexWrap: "wrap" }}>
         {[
-          { label: "Current",  value: String(current), unit: "W",   color: T.brand },
-          { label: "Peak",     value: "2,184",          unit: "W",   color: T.rose },
-          { label: "Avg",      value: "1,720",          unit: "W",   color: T.text },
+          { label: "Current", value: String(current), unit: "W",   color: T.brand },
+          { label: "Peak",    value: "2,184",          unit: "W",   color: T.rose  },
+          { label: "Avg",     value: "1,720",          unit: "W",   color: T.text  },
         ].map(item => (
           <div key={item.label}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
@@ -572,7 +682,7 @@ function VoltageCard({ history, current, T, isMobile }: { history: any[]; curren
           <XAxis dataKey="t" tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} interval={5} />
           <YAxis domain={["auto","auto"]} tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} />
           <Tooltip content={(p: any) => <ChartTip {...p} unit="V" T={T} />} />
-          <Line type="monotone" dataKey="v" stroke={T.accent} strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="v"         stroke={T.accent} strokeWidth={2}   dot={false} />
           <Line type="monotone" dataKey={() => 230} stroke={T.border} strokeWidth={1.5} strokeDasharray="6 4" dot={false} />
         </LineChart>
       </SafeChart>
@@ -602,8 +712,8 @@ function CurrentPFCard({ histCurrent, histPF, current, T, isMobile }: { histCurr
           <YAxis yAxisId="l" tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} />
           <YAxis yAxisId="r" orientation="right" domain={[0.8, 1]} tick={{ fill: T.text2, fontSize: 9 }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={{ background: T.overlay, border: `1px solid ${T.borderLight}`, borderRadius: 10, color: T.text, fontSize: 11 }} />
-          <Line yAxisId="l" type="monotone" dataKey="v"  name="Current (A)"   stroke={T.violet} strokeWidth={2}   dot={false} />
-          <Line yAxisId="r" type="monotone" dataKey="pf" name="Power Factor"  stroke={T.rose}   strokeWidth={1.5} dot={false} strokeDasharray="5 3" />
+          <Line yAxisId="l" type="monotone" dataKey="v"  name="Current (A)"  stroke={T.violet} strokeWidth={2}   dot={false} />
+          <Line yAxisId="r" type="monotone" dataKey="pf" name="Power Factor" stroke={T.rose}   strokeWidth={1.5} dot={false} strokeDasharray="5 3" />
           <Legend wrapperStyle={{ color: T.text2, fontSize: 10, paddingTop: 6 }} />
         </LineChart>
       </SafeChart>
@@ -656,8 +766,12 @@ function PageHeader({ T, isMobile }: { T: any; isMobile: boolean }) {
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: isMobile ? 14 : 20, flexWrap: "wrap", gap: 8 }}>
       <div>
         <div style={{ fontSize: isMobile ? 18 : 22, fontWeight: 800, color: T.text, letterSpacing: "-0.02em" }}>Dashboard</div>
-        <div style={{ fontSize: isMobile ? 11 : 12, color: T.text2, marginTop: 3 }}>
-          Live monitoring · {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
+        <div style={{ fontSize: isMobile ? 11 : 12, color: T.text2, marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span>Live monitoring · {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: T.accent, fontWeight: 700 }}>
+            <Icon name="rupee" size={11} color={T.accent} />
+            Delhi · ₹{DELHI_RATE_INR}/unit · {DELHI_FREE_UNITS} units free
+          </span>
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -667,10 +781,7 @@ function PageHeader({ T, isMobile }: { T: any; isMobile: boolean }) {
           background: T.surface, border: `1px solid ${T.border}`,
           fontSize: 11, color: T.green, fontWeight: 700,
         }}>
-          <div style={{
-            width: 6, height: 6, borderRadius: "50%", background: T.green,
-            animation: "pulse-dot 2s infinite",
-          }} />
+          <div style={{ width: 6, height: 6, borderRadius: "50%", background: T.green, animation: "pulse-dot 2s infinite" }} />
           Live
         </div>
       </div>
@@ -693,7 +804,6 @@ export default function KiraDashboard() {
       background: T.bg,
       color: T.text,
       fontFamily: "'DM Sans', system-ui, -apple-system, 'Helvetica Neue', Arial",
-      
       transition: "background 0.3s, color 0.3s",
     }}>
       <style>{`
@@ -727,12 +837,12 @@ export default function KiraDashboard() {
             {/* Scrollable stat pills */}
             <div className="stat-scroll fu">
               {[
-                { label: "Voltage",  value: String(m.voltage),    unit: "V",   color: T.brand,  delta: -0.3, sparkData: h.voltage },
-                { label: "Current",  value: String(m.current),    unit: "A",   color: T.accent, delta: 1.2,  sparkData: h.current },
-                { label: "Power",    value: String(m.power),      unit: "W",   color: T.violet, delta: 4.1,  sparkData: h.power },
-                { label: "Energy",   value: String(m.energy_used),unit: "kWh", color: T.green,  sparkData: h.pf },
-                { label: "Cost",     value: `€${m.estimated_cost}`,            color: T.accent  },
-                { label: "Total",    value: String(m.total_usage), unit: "kWh",color: T.blue    },
+                { label: "Voltage",    value: String(m.voltage),      unit: "V",   color: T.brand,  delta: -0.3, sparkData: h.voltage },
+                { label: "Current",    value: String(m.current),      unit: "A",   color: T.accent, delta: 1.2,  sparkData: h.current },
+                { label: "Power",      value: String(m.power),        unit: "W",   color: T.violet, delta: 4.1,  sparkData: h.power   },
+                { label: "Energy",     value: String(m.energy_used),  unit: "kWh", color: T.green,  sparkData: h.pf },
+                { label: "Cost Today", value: m.estimated_cost === 0 ? "₹0 Free" : fmtINR(m.estimated_cost), color: m.estimated_cost === 0 ? T.green : T.accent },
+                { label: "Monthly Est",value: m.monthly_projection === 0 ? "₹0 Free" : fmtINR(m.monthly_projection), color: m.monthly_projection === 0 ? T.green : T.blue },
               ].map(item => (
                 <div key={item.label} style={{
                   flexShrink: 0, width: 130,
@@ -747,25 +857,24 @@ export default function KiraDashboard() {
                   <div style={{ fontSize: 10, color: T.text2, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 5 }}>{item.label}</div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: item.color, fontFamily: "'DM Mono', monospace", lineHeight: 1 }}>
                     {item.value}
-                    {item.unit && <span style={{ fontSize: 11, color: T.text2, marginLeft: 3, fontWeight: 600 }}>{item.unit}</span>}
+                    {(item as any).unit && <span style={{ fontSize: 11, color: T.text2, marginLeft: 3, fontWeight: 600 }}>{(item as any).unit}</span>}
                   </div>
-                  {item.delta !== undefined && (
-                    <div style={{ fontSize: 10, fontWeight: 700, color: (item.delta ?? 0) >= 0 ? T.green : T.rose, marginTop: 4, fontFamily: "monospace" }}>
-                      {(item.delta ?? 0) >= 0 ? "↑" : "↓"} {Math.abs(item.delta ?? 0)}%
+                  {(item as any).delta !== undefined && (
+                    <div style={{ fontSize: 10, fontWeight: 700, color: ((item as any).delta ?? 0) >= 0 ? T.green : T.rose, marginTop: 4, fontFamily: "monospace" }}>
+                      {((item as any).delta ?? 0) >= 0 ? "↑" : "↓"} {Math.abs((item as any).delta ?? 0)}%
                     </div>
                   )}
                 </div>
               ))}
             </div>
 
-            <div className="fu1"><PowerChartCard history={h.power} current={m.power} T={T} isMobile /></div>
-            <div className="fu2"><VoltageCard history={h.voltage} current={m.voltage} T={T} isMobile /></div>
-            <div className="fu2"><CurrentPFCard histCurrent={h.current} histPF={h.pf} current={m.current} T={T} isMobile /></div>
+            <div className="fu1"><PowerChartCard history={h.power}   current={m.power}   T={T} isMobile /></div>
+            <div className="fu2"><VoltageCard    history={h.voltage} current={m.voltage} T={T} isMobile /></div>
+            <div className="fu2"><CurrentPFCard  histCurrent={h.current} histPF={h.pf} current={m.current} T={T} isMobile /></div>
 
-            {/* Gauges row */}
             <div className="fu3" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-              <FreqGauge value={m.frequency} T={T} />
-              <PFGauge value={m.power_factor} T={T} />
+              <FreqGauge value={m.frequency}    T={T} />
+              <PFGauge   value={m.power_factor} T={T} />
             </div>
 
             <div className="fu3"><CostChartCard projected={m.monthly_projection} T={T} isMobile /></div>
@@ -776,32 +885,44 @@ export default function KiraDashboard() {
           /* ══════════ DESKTOP ══════════ */
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-            {/* Stat pills row */}
+            {/* Stat pills row — Cost Today + Monthly Est in INR */}
             <section className="fu" style={{ display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: 12 }}>
-              <StatPill label="Voltage"    value={m.voltage}      unit="V"   color={T.brand}  delta={-0.3} sparkData={h.voltage} T={T} />
-              <StatPill label="Current"    value={m.current}      unit="A"   color={T.accent} delta={1.2}  sparkData={h.current} T={T} />
-              <StatPill label="Power"      value={m.power}        unit="W"   color={T.violet} delta={4.1}  sparkData={h.power}   T={T} />
-              <StatPill label="Energy"     value={m.energy_used}  unit="kWh" color={T.green}  sub="Today"  sparkData={h.pf}      T={T} />
-              <StatPill label="Total Usage"value={m.total_usage}  unit="kWh" color={T.blue}   sub="This month"                  T={T} />
-              <StatPill label="Cost Today" value={`€${m.estimated_cost}`}    color={T.accent} sub="Estimated"                    T={T} />
+              <StatPill label="Voltage"     value={m.voltage}     unit="V"   color={T.brand}  delta={-0.3} sparkData={h.voltage} T={T} />
+              <StatPill label="Current"     value={m.current}     unit="A"   color={T.accent} delta={1.2}  sparkData={h.current} T={T} />
+              <StatPill label="Power"       value={m.power}       unit="W"   color={T.violet} delta={4.1}  sparkData={h.power}   T={T} />
+              <StatPill label="Energy"      value={m.energy_used} unit="kWh" color={T.green}  sub="Today"  sparkData={h.pf}      T={T} />
+              <StatPill
+                label="Cost Today"
+                value={m.estimated_cost === 0 ? "₹0" : fmtINR(m.estimated_cost)}
+                color={m.estimated_cost === 0 ? T.green : T.accent}
+                sub={m.estimated_cost === 0 ? "Free slab" : "Estimated INR"}
+                T={T}
+              />
+              <StatPill
+                label="Monthly Est."
+                value={m.monthly_projection === 0 ? "₹0" : fmtINR(m.monthly_projection)}
+                color={m.monthly_projection === 0 ? T.green : T.blue}
+                sub={m.monthly_projection === 0 ? `Within ${DELHI_FREE_UNITS} units` : `₹${DELHI_RATE_INR}/unit after ${DELHI_FREE_UNITS} free`}
+                T={T}
+              />
             </section>
 
-            {/* Row 2: Power chart (wide) + Cost chart */}
+            {/* Row 2: Power chart + Cost chart */}
             <section className="fu1" style={{ display: "grid", gridTemplateColumns: "1fr 420px", gap: 20 }}>
               <PowerChartCard history={h.power} current={m.power} T={T} isMobile={false} />
-              <CostChartCard projected={m.monthly_projection} T={T} isMobile={false} />
+              <CostChartCard  projected={m.monthly_projection}    T={T} isMobile={false} />
             </section>
 
             {/* Row 3: Voltage + Current/PF */}
             <section className="fu2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-              <VoltageCard history={h.voltage} current={m.voltage} T={T} isMobile={false} />
+              <VoltageCard   history={h.voltage} current={m.voltage} T={T} isMobile={false} />
               <CurrentPFCard histCurrent={h.current} histPF={h.pf} current={m.current} T={T} isMobile={false} />
             </section>
 
             {/* Row 4: Gauges + Zones + Tips */}
             <section className="fu3" style={{ display: "grid", gridTemplateColumns: "200px 200px 1fr 360px", gap: 20 }}>
-              <FreqGauge value={m.frequency} T={T} />
-              <PFGauge value={m.power_factor} T={T} />
+              <FreqGauge value={m.frequency}    T={T} />
+              <PFGauge   value={m.power_factor} T={T} />
               <ActiveZones T={T} expanded={zonesExpanded} onToggle={() => setZonesExpanded(e => !e)} />
               <SmartTips T={T} />
             </section>
