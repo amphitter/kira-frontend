@@ -1167,7 +1167,6 @@ export default function KiraDashboard() {
     <PFGauge   value={energy.pf}        T={T} />
   <TemperatureBarCard env={env} T={T} />
 </section>
-
           </div>
         )}
       </main>
