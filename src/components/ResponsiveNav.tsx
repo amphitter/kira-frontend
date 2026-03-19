@@ -9,10 +9,8 @@ const ROUTES: Record<string, string> = {
   dashboard: "/",
   analytics: "/energy-analytics",
   devices: "/devices",
-  rooms: "/rooms",
-  automation: "/automation",
-  ai: "/ai",
-  settings: "/settings",
+  rooms: "/cost-consumption",
+  
 };
 
 const NAV_ITEMS = [
@@ -20,9 +18,7 @@ const NAV_ITEMS = [
   { id: "analytics", label: "Energy Analytics", icon: "activity"  },
   { id: "devices",   label: "Devices",          icon: "cpu"       },
   { id: "rooms",     label: "Rooms",            icon: "home"      },
-  { id: "automation",label: "Automation",       icon: "zap"       },
-  { id: "ai",        label: "AI Assistant",     icon: "sparkles"  },
-  { id: "settings",  label: "Settings",         icon: "settings"  },
+ 
 ];
 
 function Icon({ name, size = 16, color = "currentColor" }: { name: string; size?: number; color?: string }) {
@@ -131,31 +127,7 @@ export function Navbar({ onMenuToggle }: { onMenuToggle?: () => void }) {
         </div>
       )}
 
-      {/* ── Search bar (desktop only) ── */}
-      {!isMobile && (
-        <div style={{
-          flex: 1, maxWidth: 480, display: "flex", alignItems: "center", gap: 8,
-          padding: "7px 12px", borderRadius: 10,
-          background: dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)",
-          border: `1px solid ${T.border}`,
-          transition: "border-color 0.15s",
-        }}>
-          <Icon name="search" size={14} color={T.text3} />
-          <input
-            placeholder="Search devices, zones, analytics…"
-            style={{
-              flex: 1, border: "none", background: "transparent",
-              outline: "none", fontSize: 13, color: T.text, fontFamily: "inherit",
-            }}
-          />
-          <span style={{
-            fontSize: 10, color: T.text3, padding: "2px 6px",
-            borderRadius: 4, border: `1px solid ${T.border}`,
-            background: dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)",
-            letterSpacing: "0.05em",
-          }}>⌘K</span>
-        </div>
-      )}
+     
 
       <div style={{ flex: 1 }} />
 
@@ -172,21 +144,7 @@ export function Navbar({ onMenuToggle }: { onMenuToggle?: () => void }) {
       {/* ── Controls ── */}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginLeft: 6 }}>
 
-        {/* Notifications */}
-        <button style={{
-          position: "relative", padding: 8, borderRadius: 10,
-          border: `1px solid ${T.border}`,
-          background: dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
-          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-          transition: "all 0.15s",
-        }} aria-label="Notifications">
-          <Icon name="bell" size={16} color={T.text2} />
-          <span style={{
-            position: "absolute", top: 6, right: 6, width: 7, height: 7,
-            borderRadius: "50%", background: "#FF7A00",
-            border: `1.5px solid ${dark ? "#0A0E14" : "#fff"}`,
-          }} />
-        </button>
+       
 
         {/* Theme toggle */}
         <button
@@ -203,26 +161,7 @@ export function Navbar({ onMenuToggle }: { onMenuToggle?: () => void }) {
           <Icon name={dark ? "sun" : "moon"} size={16} color={T.text2} />
         </button>
 
-        {/* ── Add Device button ── */}
-        <button
-          onMouseEnter={() => setAddHover(true)}
-          onMouseLeave={() => setAddHover(false)}
-          style={{
-            display: "flex", alignItems: "center", gap: isMobile ? 0 : 6,
-            padding: isMobile ? "8px" : "7px 14px",
-            borderRadius: 10, border: "none", cursor: "pointer",
-            background: addHover
-              ? "linear-gradient(135deg, #FF8C1A, #e06b00)"
-              : "linear-gradient(135deg, #FF7A00, #d4600a)",
-            color: "#fff",
-            fontSize: 12, fontWeight: 700, fontFamily: "inherit",
-           
-          }}
-          aria-label="Add device"
-        >
-          <Icon name="plus" size={14} color="#fff" />
-          {!isMobile && <span>Add Device</span>}
-        </button>
+       
       </div>
     </header>
   );
